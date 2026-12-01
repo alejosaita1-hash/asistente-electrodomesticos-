@@ -90,7 +90,7 @@ def _listar(_ia):
             if "flash" in n and "generateContent" in acciones and not any(
                     x in n for x in ("image", "tts", "live", "audio", "robotics", "computer", "thinking", "exp")):
                 out.append(n)
-        return sorted(out, reverse=True)
+        return sorted(out, key=lambda n: ("preview" in n, [-ord(c) for c in n]))
     except Exception:
         return []
 
@@ -127,8 +127,8 @@ def preguntar(q):
         max_output_tokens=700, temperature=0.2,
         thinking_config=types.ThinkingConfig(thinking_budget=0))
     simple = types.GenerateContentConfig(max_output_tokens=700, temperature=0.2)
-    for intento in range(2):  # el 2.º intento solo si hubo errores temporales (503), nunca por cuota
-        for m in modelos_disponibles(ia)[:3]:
+    for intento in range(3):  # el 2.º y 3.º intento solo si hubo errores temporales (503), nunca por cuota
+        for m in modelos_disponibles(ia)[:6]:
             for cfg in (rapida, simple):
                 try:
                     resp = ia.models.generate_content(model=m, contents=prompt, config=cfg)
@@ -146,7 +146,7 @@ def preguntar(q):
             break
         if all("429" in e or "RESOURCE_EXHAUSTED" in e for _, e in errores):
             raise RuntimeError("CUOTA")
-        time.sleep(2)
+        time.sleep(4)
     if resp is None:
         raise RuntimeError(" | ".join(f"{m}: {e[:80]}" for m, e in errores[-3:]))
     pags = sorted({int(h["fields"]["pagina"]) for h in hits})
