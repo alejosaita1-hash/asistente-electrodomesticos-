@@ -48,12 +48,13 @@ with st.sidebar:
     cat = st.radio("Categoría", list(CATS), index=0)
     opciones = [f for f in fichas if f["id"].startswith(CATS[cat])]
     pid = st.selectbox("Producto", [f["id"] for f in opciones],
-                       format_func=lambda i: f"{por_id[i]['marca']} {por_id[i]['modelo']}")
+                       format_func=lambda i: f"{por_id[i]['marca']} {por_id[i]['modelo'].split(' (')[0]}")
     ficha = por_id[pid]
     st.divider()
     tarifa = st.number_input("Tarifa ($ por kWh)", min_value=1.0, value=100.0, step=10.0,
                              help="Cargá el valor de tu factura. 100 es solo un ejemplo.")
     with st.expander("Datos de la ficha"):
+        st.write(f"**Modelo:** {ficha['marca']} {ficha['modelo']}")
         st.write(f"**Tipo:** {ficha['tipo']}")
         st.write(f"**Potencia:** {ficha['potencia_nominal_w']}")
         st.write(f"**Consumo:** {ficha['consumo_etiqueta']}")
@@ -66,7 +67,9 @@ tab1, tab2, tab3 = st.tabs(["💬 Preguntarle al manual", "💰 Calcular consumo
 # ---------- Tab 1: RAG ----------
 SISTEMA = """Sos un asistente de una tienda de electrodomésticos. Respondés SOLO con la información de los
 fragmentos del manual que te paso. Reglas:
-- Respondé en español rioplatense, claro y breve.
+- Respondé en español rioplatense, claro y breve, hablándole a una sola persona (voseo singular: "contame", "fijate", "decime"). No saludes ni te despidas, y no repitas datos que no te pidieron (por ejemplo, no aclares qué dato no figura si no lo preguntaron).
+- Si el manual trae una plantilla o valor de ejemplo sin completar (como "X YZ"), no lo cites: tratalo como dato que no figura.
+- Cuando el dato salga de la ficha del producto, decí "según la ficha del producto" sin página; cuando salga del manual, citá la página.
 - Después de cada dato indicá la página entre paréntesis, por ejemplo (p. 12).
 - Si el manual no trae el dato, decí exactamente: "Eso no figura en el manual." y no inventes.
 - Si la pregunta supone una función o característica que el manual no menciona, corregí la premisa: decí que este modelo no menciona esa función en su manual.
@@ -99,7 +102,7 @@ def modelos_disponibles(ia):
     return list(dict.fromkeys([MODELO] + _listar(ia)))
 
 
-GASTO = re.compile(r"(?i)gast|factura|luz|cara|caro|plata|cuesta|costo|consum|ahorr|eficien|barat")
+GASTO = re.compile(r"(?i)gast|factura|\bcaro\b|plata|cuesta|costo|ahorr|barat")
 AMPLIAR = " recomendaciones para un uso racional y eficiente de la energía, ahorro de energía, temperatura recomendada, mantenimiento y limpieza de filtros"
 
 
@@ -222,21 +225,28 @@ with tab2:
     r1 = motor.consumo_mensual(pid, u1, tarifa, calc)
     r2 = motor.consumo_mensual(pid, u2, tarifa, calc)
     k1, k2, k3 = st.columns(3)
-    k1.markdown(f"<div class='kpi'><small>Consumo mensual actual</small><h2>{r1.kwh_mes:.1f} kWh</h2>"
+    k1.markdown(f"<div class='kpi'><small>Consumo mensual actual</small><h2>{r1.kwh_mes:.2f} kWh</h2>"
                 f"<span>{motor.fmt(r1.pesos_mes)} por mes</span></div>", unsafe_allow_html=True)
     if c != "HE":
         s = motor.ahorro(r1, r2)
-        k2.markdown(f"<div class='kpi'><small>Consumo recomendado</small><h2>{r2.kwh_mes:.1f} kWh</h2>"
+        k2.markdown(f"<div class='kpi'><small>Consumo recomendado</small><h2>{r2.kwh_mes:.2f} kWh</h2>"
                     f"<span>{motor.fmt(r2.pesos_mes)} por mes</span></div>", unsafe_allow_html=True)
-        k3.markdown(f"<div class='kpi'><small>Ahorro estimado por mes</small>"
-                    f"<h2>{motor.fmt(s['pesos_min'])} – {motor.fmt(s['pesos_max'])}</h2>"
-                    f"<span>{motor.fmt(s['pesos_anio_min'])} – {motor.fmt(s['pesos_anio_max'])} por año</span></div>",
+        if s['pesos_max'] <= 0:
+            tit, sub = "Sin ahorro", "El uso recomendado no consume menos que el actual"
+        elif s['pesos_min'] <= 0:
+            tit, sub = f"Hasta {motor.fmt(s['pesos_max'])}", f"Hasta {motor.fmt(s['pesos_anio_max'])} por año"
+        else:
+            tit = f"{motor.fmt(s['pesos_min'])} – {motor.fmt(s['pesos_max'])}"
+            sub = f"{motor.fmt(s['pesos_anio_min'])} – {motor.fmt(s['pesos_anio_max'])} por año"
+        k3.markdown(f"<div class='kpi'><small>Ahorro estimado por mes</small><h2>{tit}</h2><span>{sub}</span></div>",
                     unsafe_allow_html=True)
         st.bar_chart(pd.DataFrame({"$ por mes": [r1.pesos_mes, r2.pesos_mes]}, index=["Actual", "Recomendado"]))
     if not r1.confiable:
         st.warning("Este manual no informa el consumo por ciclo: el resultado es una estimación poco confiable.")
     with st.expander("Cómo se calculó y qué supuestos usamos", expanded=True):
         st.write(f"**Método:** {r1.metodo}")
+        if pid == "MI-02":
+            st.write("- Potencia: usamos 820 W (dato de la ficha). El manual indica 1400 W de potencia de entrada, así que el consumo real podría ser mayor.")
         for x in r1.supuestos:
             st.write(f"- {x}")
         st.write(f"- Tarifa: {motor.fmt(tarifa)} por kWh (la cargás vos)")
@@ -251,7 +261,7 @@ with tab3:
     c = CATS[cat]
     otros = [f["id"] for f in fichas if f["id"].startswith(c) and f["id"] != pid]
     pid_b = st.selectbox("Comparar con", otros, key="cmp_b",
-                         format_func=lambda i: f"{por_id[i]['marca']} {por_id[i]['modelo']}")
+                         format_func=lambda i: f"{por_id[i]['marca']} {por_id[i]['modelo'].split(' (')[0]}")
     st.caption("Solo se comparan productos de la misma categoría: un aire y un lavarropas no son comparables.")
     if c == "AA":
         x1, x2, x3 = st.columns(3)
@@ -276,7 +286,7 @@ with tab3:
     ca, cb = st.columns(2)
     for col, p, r in ((ca, pid, ra), (cb, pid_b, rb)):
         col.markdown(f"<div class='kpi'><small>{por_id[p]['marca']} {por_id[p]['modelo']}</small>"
-                     f"<h2>{motor.fmt(r.pesos_mes)} / mes</h2><span>{r.kwh_mes:.1f} kWh por mes</span></div>",
+                     f"<h2>{motor.fmt(r.pesos_mes)} / mes</h2><span>{r.kwh_mes:.2f} kWh por mes</span></div>",
                      unsafe_allow_html=True)
     dif = ra.pesos_mes - rb.pesos_mes
     if abs(dif) < 1:
@@ -291,8 +301,14 @@ with tab3:
             if extra <= 0:
                 st.write("El que gasta menos energía también es el más barato: conviene en todo sentido.")
             else:
-                st.write(f"El que gasta menos cuesta {motor.fmt(extra)} más al comprarlo: se recupera en "
-                         f"**{extra / abs(dif):.0f} meses** de uso.")
+                meses = extra / abs(dif)
+                if meses > 600:
+                    plazo = "**no se recupera en un plazo razonable** (más de 50 años de uso)"
+                elif meses >= 24:
+                    plazo = f"se recupera en unos **{meses / 12:.1f} años** de uso ({meses:.0f} meses)"
+                else:
+                    plazo = f"se recupera en **{meses:.0f} meses** de uso"
+                st.write(f"El que gasta menos cuesta {motor.fmt(extra)} más al comprarlo: {plazo}.")
         else:
             st.caption("Cargá los dos precios de catálogo para ver en cuántos meses se recupera la diferencia.")
     if not (ra.confiable and rb.confiable):
