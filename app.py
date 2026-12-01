@@ -60,7 +60,9 @@ with st.sidebar:
         st.write(f"**Consumo:** {ficha['consumo_etiqueta']}")
         st.write(f"**Eficiencia:** {ficha['clase_eficiencia']}")
 
-st.title(f"{ficha['marca']} {ficha['modelo']}")
+st.title(f"{ficha['marca']} {ficha['modelo'].split(' (')[0]}")
+if " (" in ficha['modelo']:
+    st.caption(f"Modelo completo: {ficha['marca']} {ficha['modelo']}")
 st.caption(f"{cat} · {ficha['tipo']}")
 tab1, tab2, tab3 = st.tabs(["💬 Preguntarle al manual", "💰 Calcular consumo y ahorro", "⚖️ Comparar productos"])
 
@@ -279,13 +281,13 @@ with tab3:
         uso = {}
         st.info("Las heladeras funcionan todo el año: se compara el consumo anual de etiqueta dividido 12.")
     p1, p2 = st.columns(2)
-    precio_a = p1.number_input(f"Precio de {por_id[pid]['marca']} {por_id[pid]['modelo']} ($, opcional)", min_value=0.0, value=0.0, step=10000.0, key="pa")
-    precio_b = p2.number_input(f"Precio de {por_id[pid_b]['marca']} {por_id[pid_b]['modelo']} ($, opcional)", min_value=0.0, value=0.0, step=10000.0, key="pb")
+    precio_a = p1.number_input(f"Precio de {por_id[pid]['marca']} {por_id[pid]['modelo'].split(' (')[0]} ($, opcional)", min_value=0.0, value=0.0, step=10000.0, key="pa")
+    precio_b = p2.number_input(f"Precio de {por_id[pid_b]['marca']} {por_id[pid_b]['modelo'].split(' (')[0]} ($, opcional)", min_value=0.0, value=0.0, step=10000.0, key="pb")
     ra = motor.consumo_mensual(pid, uso, tarifa, calc)
     rb = motor.consumo_mensual(pid_b, uso, tarifa, calc)
     ca, cb = st.columns(2)
     for col, p, r in ((ca, pid, ra), (cb, pid_b, rb)):
-        col.markdown(f"<div class='kpi'><small>{por_id[p]['marca']} {por_id[p]['modelo']}</small>"
+        col.markdown(f"<div class='kpi'><small>{por_id[p]['marca']} {por_id[p]['modelo'].split(' (')[0]}</small>"
                      f"<h2>{motor.fmt(r.pesos_mes)} / mes</h2><span>{r.kwh_mes:.2f} kWh por mes</span></div>",
                      unsafe_allow_html=True)
     dif = ra.pesos_mes - rb.pesos_mes
@@ -293,8 +295,8 @@ with tab3:
         st.info("Con este hábito, los dos cuestan lo mismo por mes.")
     else:
         barato, caro = (pid_b, pid) if dif > 0 else (pid, pid_b)
-        st.success(f"**{por_id[barato]['marca']} {por_id[barato]['modelo']}** cuesta {motor.fmt(abs(dif))} menos por mes "
-                   f"({motor.fmt(abs(dif) * 12)} por año) que {por_id[caro]['marca']} {por_id[caro]['modelo']}.")
+        st.success(f"**{por_id[barato]['marca']} {por_id[barato]['modelo'].split(' (')[0]}** cuesta {motor.fmt(abs(dif))} menos por mes "
+                   f"({motor.fmt(abs(dif) * 12)} por año) que {por_id[caro]['marca']} {por_id[caro]['modelo'].split(' (')[0]}.")
         pb_, pc_ = (precio_b, precio_a) if dif > 0 else (precio_a, precio_b)
         if precio_a > 0 and precio_b > 0:
             extra = pb_ - pc_  # lo que cuesta de más el que gasta menos
@@ -315,7 +317,7 @@ with tab3:
         st.warning("Alguno de los manuales no informa el consumo por ciclo: la comparación es una estimación poco confiable.")
     with st.expander("Supuestos de la comparación"):
         for p, r in ((pid, ra), (pid_b, rb)):
-            st.write(f"**{por_id[p]['marca']} {por_id[p]['modelo']}**: {r.metodo}")
+            st.write(f"**{por_id[p]['marca']} {por_id[p]['modelo'].split(' (')[0]}**: {r.metodo}")
             for x in r.supuestos:
                 st.write(f"- {x}")
         st.write(f"- Misma tarifa ({motor.fmt(tarifa)} por kWh) y mismo hábito para los dos.")
