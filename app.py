@@ -186,7 +186,7 @@ with tab1:
 
 # ---------- Tab 2: cálculo ----------
 with tab2:
-    st.markdown("Cálculo determinístico: **E = P × h**, **C = E × tarifa**, **Ahorro = C actual − C recomendado**.")
+    st.markdown("Cálculo determinístico: **E = P × h**, **C = E × tarifa**, **Ahorro = C actual − C concientizado**.")
     c = CATS[cat]
     if c == "AA":
         a, b = st.columns(2)
@@ -194,7 +194,7 @@ with tab2:
             st.subheader("Uso actual")
             h1 = st.slider("Horas por día", 0.0, 24.0, 10.0, 0.5, key="h1")
         with b:
-            st.subheader("Uso recomendado")
+            st.subheader("Uso concientizado")
             h2 = st.slider("Horas por día", 0.0, 24.0, 7.0, 0.5, key="h2")
         dias = st.slider("Días de uso por mes", 1, 31, 30)
         modo = st.radio("Modo", ["frio", "calor"], horizontal=True, format_func=str.capitalize)
@@ -206,7 +206,7 @@ with tab2:
             st.subheader("Uso actual")
             c1 = st.slider("Lavados por semana", 0, 14, 6, key="c1")
         with b:
-            st.subheader("Uso recomendado")
+            st.subheader("Uso concientizado")
             c2 = st.slider("Lavados por semana (cargas completas)", 0, 14, 4, key="c2")
         u1, u2 = {"ciclos_semana": c1}, {"ciclos_semana": c2}
     elif c == "MI":
@@ -215,7 +215,7 @@ with tab2:
             st.subheader("Uso actual")
             m1 = st.slider("Minutos por día", 0, 120, 30, key="m1")
         with b:
-            st.subheader("Uso recomendado")
+            st.subheader("Uso concientizado")
             m2 = st.slider("Minutos por día", 0, 120, 20, key="m2")
         dias = st.slider("Días de uso por mes", 1, 31, 30)
         u1, u2 = {"minutos_dia": m1, "dias_mes": dias}, {"minutos_dia": m2, "dias_mes": dias}
@@ -231,10 +231,10 @@ with tab2:
                 f"<span>{motor.fmt(r1.pesos_mes)} por mes</span></div>", unsafe_allow_html=True)
     if c != "HE":
         s = motor.ahorro(r1, r2)
-        k2.markdown(f"<div class='kpi'><small>Consumo recomendado</small><h2>{r2.kwh_mes:.2f} kWh</h2>"
+        k2.markdown(f"<div class='kpi'><small>Consumo concientizado</small><h2>{r2.kwh_mes:.2f} kWh</h2>"
                     f"<span>{motor.fmt(r2.pesos_mes)} por mes</span></div>", unsafe_allow_html=True)
         if s['pesos_max'] <= 0:
-            tit, sub = "Sin ahorro", "El uso recomendado no consume menos que el actual"
+            tit, sub = "Sin ahorro", "El uso concientizado no consume menos que el actual"
         elif s['pesos_min'] <= 0:
             tit, sub = f"Hasta {motor.fmt(s['pesos_max'])}", f"Hasta {motor.fmt(s['pesos_anio_max'])} por año"
         else:
@@ -242,7 +242,7 @@ with tab2:
             sub = f"{motor.fmt(s['pesos_anio_min'])} – {motor.fmt(s['pesos_anio_max'])} por año"
         k3.markdown(f"<div class='kpi'><small>Ahorro estimado por mes</small><h2>{tit}</h2><span>{sub}</span></div>",
                     unsafe_allow_html=True)
-        st.bar_chart(pd.DataFrame({"$ por mes": [r1.pesos_mes, r2.pesos_mes]}, index=["Actual", "Recomendado"]))
+        st.bar_chart(pd.DataFrame({"$ por mes": [r1.pesos_mes, r2.pesos_mes]}, index=["Actual", "Concientizado"]))
     if not r1.confiable:
         st.warning("Este manual no informa el consumo por ciclo: el resultado es una estimación poco confiable.")
     with st.expander("Cómo se calculó y qué supuestos usamos", expanded=True):
